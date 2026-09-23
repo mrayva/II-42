@@ -262,6 +262,12 @@ endif
 
 include $(PGXS)
 
+# This host's PGDG-packaged pg_config --cflags carries
+# -Wmissing-variable-declarations, unrecognized by this host's gcc, inherited
+# via PGXS. Environment-specific mismatch, not a code defect -- same class of
+# fix applied elsewhere on this host for pg_duckdb/coldfront/duckdb-iceberg.
+override CFLAGS := $(filter-out -Wmissing-variable-declarations,$(CFLAGS))
+
 .PHONY: clean-ii42-runtime-server
 clean: clean-ii42-runtime-server
 
