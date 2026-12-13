@@ -71,9 +71,9 @@ def test_main_document_links_and_fragments(path: Path) -> None:
 
 def test_heading_fragment_parser_handles_code_duplicates_and_unicode() -> None:
     assert anchors(
-        '# `ii42_query` & SQL\n## 模型設計\n## Repeat\n## Repeat\n'
+        '# `evoke_query` & SQL\n## 模型設計\n## Repeat\n## Repeat\n'
         '```text\n# Not A Heading\n```\n'
-    ) == {'ii42_query--sql', '模型設計', 'repeat', 'repeat-1'}
+    ) == {'evoke_query--sql', '模型設計', 'repeat', 'repeat-1'}
 
 
 def test_document_map_reaches_every_main_guide() -> None:
@@ -156,5 +156,5 @@ def test_performance_guide_separates_frozen_evidence_from_public_api() -> None:
     source = (DOCS / 'performance/README.md').read_text(encoding='utf-8')
     assert '## Frozen Lexical Cross-Engine Reference' in source
     assert 'not recommended application entrypoints' in source
-    assert 'does not rerun a benchmark against II-42' in source
+    assert 'does not rerun a benchmark against Evoke' in source
     assert 'per-dataset query win' in source

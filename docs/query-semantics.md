@@ -7,7 +7,7 @@ canonical retrieval is ordinary table SQL:
 
 ```sql
 SELECT d.*,
-       ii42_query('docs_body_idx'::regclass, 'query text') AS score
+       evoke_query('docs_body_idx'::regclass, 'query text') AS score
 FROM docs AS d
 WHERE d.publish_date >= DATE '2026-01-01'
 ORDER BY score DESC
@@ -21,8 +21,8 @@ includes snapshot-visible linked L0; the bounded accelerator route may use a
 compatible older serving baseline and omit newer additions until convergence.
 Returned rows are still revalidated under the current statement snapshot.
 
-The two- and four-argument scalar `ii42_query(...)` overloads are planner
-markers. They are never evaluated once per row. One II42 `CustomScan` evaluates
+The two- and four-argument scalar `evoke_query(...)` overloads are planner
+markers. They are never evaluated once per row. One Evoke `CustomScan` evaluates
 ordinary PostgreSQL predicates under the statement snapshot, encodes the query
 once, and returns subset top-k from the same root and scorer used by the
 explicit-hit overloads.
@@ -32,7 +32,7 @@ The explicit hit API returns `ctid`, index-local `doc_id`, and `score`. Join by
 
 ```sql
 SELECT d.id, d.body, hit.score
-FROM ii42_query('docs_body_idx'::regclass, 'query text', 20) AS hit
+FROM evoke_query('docs_body_idx'::regclass, 'query text', 20) AS hit
 JOIN docs AS d ON d.ctid = hit.ctid
 ORDER BY hit.score DESC, d.id;
 ```
@@ -49,8 +49,8 @@ not silently differ from indexing policy.
 
 The extension-owner exact support functions are:
 
-- `ii42_query_ids(...)` for `int4[]`;
-- `ii42_query_tokens(...)` for text token arrays.
+- `evoke_query_ids(...)` for `int4[]`;
+- `evoke_query_tokens(...)` for text token arrays.
 
 They are revoked from `PUBLIC`, reject semantic-enabled indexes, and exist for
 regression/benchmark isolation rather than application routing.
@@ -62,14 +62,14 @@ checkout. Lexical and semantic postings contribute to one score accumulator
 and one top-k result. There is no ANN query or post-retrieval fusion stage.
 
 On `field_aware = true` indexes, lexical and semantic atoms are namespaced per
-field. The ordinary `ii42_query(index, query, k)` overload searches every
+field. The ordinary `evoke_query(index, query, k)` overload searches every
 field with weight `1.0`; the field-aware overload selects fields and computes
 `sum(field_weight * (field_BM25 + field_semantic))`. Both forms traverse the same
 physical posting index and use the same accumulator.
 
 BM25-only query overrides and `weight_mask` are rejected. Query encoding,
 document encoding, atom identity, normalization, and scoring profile must share
-the same validated contract. A mismatch makes `ii42_index_status(...)`
+the same validated contract. A mismatch makes `evoke_index_status(...)`
 non-ready and search fails closed.
 
 A newly committed semantic row may initially have lexical evidence only. This
@@ -103,7 +103,7 @@ publishes a new descendant. A later statement sees the then-current committed
 root and visible L0 frontier. Query execution never mixes roots within one
 statement.
 
-II-42 does not retain a historical ranking root for every transaction
+Evoke does not retain a historical ranking root for every transaction
 snapshot. Two statements in one long `REPEATABLE READ` transaction therefore
 keep identical heap visibility but may use different current index roots and
 corpus statistics after concurrent commits. That can change scores or top-k
@@ -113,8 +113,8 @@ materialize the first statement's results.
 
 ## Ordering And Ties
 
-Explicit-hit `ii42_query(..., k, ...)` returns the index top-k and permits an
-application-side secondary key. Planner-native scalar `ii42_query(...)`
+Explicit-hit `evoke_query(..., k, ...)` returns the index top-k and permits an
+application-side secondary key. Planner-native scalar `evoke_query(...)`
 currently accepts only its score as the sort key; a second key fails closed
 rather than changing top-k semantics.
 
@@ -132,14 +132,14 @@ or `REINDEX`.
 For `text[]` and `varchar[]`, `document @@ 'query text'` is a boolean
 document-match predicate. It does not carry the corpus-level top-k score.
 
-PostgreSQL already defines `text @@ text`; II-42 does not overload that raw
+PostgreSQL already defines `text @@ text`; Evoke does not overload that raw
 scalar shape. Owner diagnostics can use the prepared-query `@@@` surface.
 
 ### `<=>`
 
 `ORDER BY value <=> query ASC LIMIT k` is the planner-visible BM25 ordering
 surface. It has full index ranking semantics only when PostgreSQL selects a
-real `ii42` index scan. A scalar evaluation outside that scan is a local
+real `evoke` index scan. A scalar evaluation outside that scan is a local
 distance calculation, not a corpus retrieval oracle.
 
 These operators are BM25-specific and do not dispatch to semantic scoring.
@@ -147,7 +147,7 @@ These operators are BM25-specific and do not dispatch to semantic scoring.
 ## Prepared Diagnostics And Product Composition
 
 Prepared-query and ranked-query helpers are owner-only diagnostics. The public
-`ii42_query(...)` overload provides custom field weighting inside one
+`evoke_query(...)` overload provides custom field weighting inside one
 field-aware index. Fusion and hybrid helpers are public composition APIs above
 one or more independently queried indexes. Neither category changes a source
 index's page-native scorer or lifecycle.
@@ -158,9 +158,9 @@ index's page-native scorer or lifecycle.
 - fusion/hybrid APIs combine already retrieved candidate rows.
 
 Application code should prefer planner-native SQL for one semantic index and
-use `ii42_query(...)` when it explicitly needs hit rows. Use fusion or hybrid
-composition only when the application deliberately combines multiple II-42
-indexes or an II-42 source with another retrieval engine.
+use `evoke_query(...)` when it explicitly needs hit rows. Use fusion or hybrid
+composition only when the application deliberately combines multiple Evoke
+indexes or an Evoke source with another retrieval engine.
 
 ## Weight Masks
 
@@ -179,7 +179,7 @@ PostgreSQL predicates:
 ```sql
 SELECT source.id,
        source.body,
-       ii42_query('docs_body_idx'::regclass, 'graph retrieval') AS score
+       evoke_query('docs_body_idx'::regclass, 'graph retrieval') AS score
 FROM docs AS source
 WHERE source.publish_date >= DATE '2026-01-01'
   AND source.categories && ARRAY['cs.LG']
@@ -189,9 +189,9 @@ LIMIT 20;
 
 PostgreSQL owns predicate parsing, permissions, types, MVCC, and final predicate
 evaluation. When every ANDed predicate is a built-in `=`, `&&`, `>`, `>=`, `<`,
-`<=`, or direct scalar `ILIKE` operation on an II42 `INCLUDE` column, the planner
+`<=`, or direct scalar `ILIKE` operation on an Evoke index `INCLUDE` column, the planner
 can translate it to the scope-posting format stored with the published semantic
-baseline. II42 then runs one same-root filtered request for up to four times
+baseline. Evoke then runs one same-root filtered request for up to four times
 `k`, fetches those rows under the statement snapshot, and evaluates the original
 PostgreSQL qual before returning any row. This avoids materializing a
 corpus-scale visible-TID set for broad supported filters.
@@ -208,14 +208,14 @@ published baseline.
 
 If an expression is unsupported, a predicate column is not in `INCLUDE`, the
 scope artifact is unavailable, or the rechecked probe cannot fill the requested
-limit, II42 discards the probe and falls back to complete visible-TID subset
+limit, Evoke discards the probe and falls back to complete visible-TID subset
 scoring. `EXPLAIN (ANALYZE)` reports scope eligibility, one probe count,
 candidate and matching counts, completion, and fallback. The explicit
 structured-predicate API below uses the same serving-baseline contract.
 
 ### Structured Predicate API
 
-The structured JSON `ii42_query(...)` overload provides explicit subset top-k
+The structured JSON `evoke_query(...)` overload provides explicit subset top-k
 workflows. Its supported operations are:
 
 | Operation | JSON shape | Typical use |
@@ -247,11 +247,11 @@ route returns the remaining verified rows rather than materializing the complete
 current matching universe. Scope and accelerator refresh improve recall in the
 background without becoming a foreground latency barrier.
 
-When no eligible scope posting is available, II42 first probes the SQL
+When no eligible scope posting is available, Evoke first probes the SQL
 membership resolver with a 65,536-match limit plus one overflow witness. If
 the probe completes within the limit, its TIDs supply the scoring subset. The
 limit bounds collected matches, not scanned heap rows or execution time.
-If the probe overflows, II42 may test a bounded prefix of the ordinary ranked
+If the probe overflows, Evoke may test a bounded prefix of the ordinary ranked
 query when the physical route supports it. A successful prefix has current
 predicate membership; an insufficient or unavailable prefix leads to full SQL
 membership resolution. The prefix is a bounded candidate source, not an exact
@@ -263,21 +263,21 @@ through PostgreSQL under the same statement snapshot. Add ordinary metadata
 indexes where selectivity warrants them, for example B-tree on
 `document_id`/date, GIN on exact category arrays, and trigram/expression indexes
 for selective ILIKE predicates. Those indexes remain PostgreSQL-owned and do
-not create a second II42 generation or worker.
+not create a second Evoke generation or worker.
 For a nonempty `overlap` operand, the resolver also emits the logically implied
 `cardinality(column) > 0` predicate. This preserves membership exactly and lets
 PostgreSQL use a partial array GIN index declared with the same predicate.
 The resolver stores one compact 64-bit key per match; it does not build a SQL
 `tid[]` value. Unknown or broad predicates use a bounded SPI cursor. When a
-same-root scope bitmap supplies a `work_mem`-bounded result ceiling, II42 uses
+same-root scope bitmap supplies a `work_mem`-bounded result ceiling, Evoke uses
 one materialized SPI execution so PostgreSQL can retain a parallel predicate
 plan, then intersects the exact TIDs with the scope bitmap.
 
-An SSR index can place frequently used exact dimensions in the same II42 root:
+An SSR index can place frequently used exact dimensions in the same Evoke root:
 
 ```sql
 CREATE INDEX docs_search_idx
-ON docs USING ii42 (title, abstract)
+ON docs USING evoke (title, abstract)
 INCLUDE (publish_date, categories)
 WITH (sae = true, field_aware = true);
 ```
@@ -314,12 +314,12 @@ For the Commons access patterns, use the following physical metadata indexes:
 | publication window | `publish_date` `range` | B-tree or BRIN |
 | partial-date interval overlap | `date_start` `lte` plus `date_end` `gte` | B-tree on both normalized bounds |
 | exact category membership | `categories` `overlap` | GIN array index |
-| fuzzy journal or organization | scalar `ilike` / `ilike_any` | converged II42 scope; `pg_trgm` is the mutable/fallback path |
+| fuzzy journal or organization | scalar `ilike` / `ilike_any` | converged Evoke scope; `pg_trgm` is the mutable/fallback path |
 
 Fuzzy matching over array elements is exact but cannot use an ordinary array
 GIN index. Prefer exact `overlap`; if fuzzy array matching is a frequent
 requirement, expose a normalized scalar/generated metadata column with a
-trigram index. This remains table metadata, not an II42 side index.
+trigram index. This remains table metadata, not an Evoke side index.
 Likewise, expression-heavy partial dates should be normalized into start/end
 metadata columns so two ordinary range predicates remain planner-visible.
 
@@ -347,7 +347,7 @@ of this directory for large page-native generations after restart. A resident
 fold carries an equivalent TID projection, but filtered scoring still uses the
 page-native route and the durable compact child remains the cold fallback.
 Setting
-`ii42.maintenance_worker_limit = 0` disables both proactive preload and normal
+`evoke.maintenance_worker_limit = 0` disables both proactive preload and normal
 background convergence. In that diagnostic configuration, a current root still
 serves filtered queries from its compact child but does not publish shared
 state; production deployments should leave maintenance enabled.
@@ -358,7 +358,7 @@ index access precedes that step. Each key is resolved through the shared
 projection or durable root child in `O(log N)`, then represented by a compact
 document-slot bitmap. This avoids an `O(N)` corpus scan per filtered query.
 
-When the current semantic forward accelerator is eligible, II42 scores only the
+When the current semantic forward accelerator is eligible, Evoke scores only the
 allowed rows from its bounded int8 forward stream. This preserves exact
 predicate membership and computes top-k inside the subset, but scores follow the
 same bounded-approximate contract as the ordinary default accelerator. Disabling
@@ -479,7 +479,7 @@ owns independent corpus statistics, document slots, and TID space.
 Before serving traffic:
 
 ```sql
-SELECT ii42_index_status('docs_body_idx'::regclass);
+SELECT evoke_index_status('docs_body_idx'::regclass);
 ```
 
 Search fails closed for invalid physical roots, incompatible reloptions,
@@ -488,7 +488,7 @@ RLS, or partitioned-parent use. It never falls back from semantic scoring to a
 different BM25-only route.
 
 PostgreSQL `DROP INDEX` removes the same relation-owned index authority queried
-above, including every II-42 payload.
+above, including every Evoke payload.
 
 See [API Reference](api-reference.md), [Index Policy](index-policy.md), and
 [Semantic Query API](examples/semantic-query-api.md).

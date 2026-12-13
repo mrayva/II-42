@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package the frozen M1934 b1.125 route as an II-42 P2 checkout."""
+"""Package the frozen M1934 b1.125 route as an Evoke P2 checkout."""
 
 from __future__ import annotations
 
@@ -81,6 +81,25 @@ def signature(path: Path) -> dict[str, Any]:
         'sha256': sha256_file(path),
         'size': path.stat().st_size,
     }
+
+
+def checkout_signature(
+    path: Path,
+    checkout_relative_path: str,
+) -> dict[str, Any]:
+    payload = signature(path)
+    payload['path'] = checkout_relative_path
+    return payload
+
+
+def source_signature(
+    path: Path,
+    public_reference: str,
+) -> dict[str, Any]:
+    payload = signature(path)
+    payload['path'] = public_reference
+    payload['source_kind'] = 'frozen_query_atom_audit_fixture'
+    return payload
 
 
 def read_json(path: Path) -> Any:
@@ -179,7 +198,7 @@ def validate_query_calibration_runtime(
         '<8sIIQ',
         contents,
     )
-    if magic != b'II42P2R1' or version != 1:
+    if magic != b'EVOKP2R1' or version != 1:
         raise ValueError('invalid P2 query calibration header')
     if artifact_dims != total_dims:
         raise ValueError(
@@ -275,7 +294,7 @@ def main() -> int:
         )
     vocabulary_fingerprint = sha256_file(args.lexical_vocabulary)
     dataset_key = safe_name(args.dataset)
-    model_id = args.model_id or f'ii42_p2_m1934_b1125_{dataset_key}'
+    model_id = args.model_id or f'evoke_p2_m1934_b1125_{dataset_key}'
     atom_space = args.atom_space or (
         f'p2_m1934_b1125_{dataset_key}_{vocabulary_fingerprint[:12]}'
     )
@@ -348,7 +367,7 @@ def main() -> int:
             'global_scale': args.global_scale,
             'lexical_encoder': {
                 'impact': 'query_term_frequency',
-                'tokenizer': 'ii42_plain_query_v1',
+                'tokenizer': 'evoke_plain_query_v1',
                 'unknown_terms': 'drop',
             },
             'mode': 'rms',
@@ -393,7 +412,10 @@ def main() -> int:
         },
         'product_name': 'P2',
         'qrels_usage': 'evaluation_only_after_frozen_transform',
-        'query_atoms': signature(args.query_atoms),
+        'query_atoms': source_signature(
+            args.query_atoms,
+            f'frozen-provenance/{dataset_key}/query_atoms.jsonl',
+        ),
         'query_stats': query_stats,
         'route': 'M1934-b1.125-rms_m4',
         'selection_surface': 'M1933 selection plus M1934 unseen transfer',
@@ -413,7 +435,10 @@ def main() -> int:
             'runtime_artifact': 'calibration/query_calibration_rms.f32',
         }
         contract_payload['query_calibration_runtime'] = {
-            **signature(args.query_calibration_runtime),
+            **checkout_signature(
+                args.query_calibration_runtime,
+                'calibration/query_calibration_rms.f32',
+            ),
             **calibration_stats,
         }
         if args.query_calibration_statistics is not None:
@@ -424,8 +449,11 @@ def main() -> int:
             scoring_payload['query_compiler']['corpus_statistics'][
                 'artifact'
             ] = 'calibration/query_calibration_stats.npz'
-            contract_payload['query_calibration_statistics'] = signature(
-                args.query_calibration_statistics,
+            contract_payload['query_calibration_statistics'] = (
+                checkout_signature(
+                    args.query_calibration_statistics,
+                    'calibration/query_calibration_stats.npz',
+                )
             )
 
     write_json(atom_space_path, atom_space_payload)
@@ -480,7 +508,7 @@ def main() -> int:
         semantic_runtime = read_json(
             encoder_dir / 'semantic_runtime.json',
         )
-        if semantic_runtime.get('abi') != 'ii42_p2_semantic_onnx_v2':
+        if semantic_runtime.get('abi') != 'evoke_p2_semantic_onnx_v2':
             raise ValueError('unsupported P2 semantic runtime artifact')
         validated_provider = semantic_runtime.get('validation', {}).get(
             'provider',
@@ -498,7 +526,7 @@ def main() -> int:
             )
     has_runtime = args.semantic_runtime_dir is not None
     manifest = {
-        'api_version': 'ii42_model_v1',
+        'api_version': 'evoke_model_v1',
         'artifacts': artifacts,
         'doc_active': 0,
         'encoder_type': 'granite_sparse_exact_lexical_unified_postings',
@@ -519,7 +547,7 @@ def main() -> int:
     }
     if has_runtime:
         manifest.update({
-            'runtime_abi': 'ii42_p2_unified_text_atoms_v2',
+            'runtime_abi': 'evoke_p2_unified_text_atoms_v2',
             'runtime_io': {
                 'attention_mask': 'attention_mask',
                 'input_ids': 'input_ids',

@@ -1,17 +1,17 @@
 {
   "schema_version": 1,
-  "bundle_name": "ii42-p2.2-nfcorpus-v2",
+  "bundle_name": "evoke-p2.2-nfcorpus-v2",
   "upstream": {
     "model": "ibm-granite/granite-embedding-30m-sparse",
     "revision": "ad82b1fd09541c998c8d45045d601c51fdb8a9b7",
     "license": "Apache-2.0"
   },
-  "manifest_sha256": "419e3521eff91bdca149d7014dc71a5cd9538d6904854849056f4f327dd30364",
+  "manifest_sha256": "760f57eb9230b3d20f04315f2a4cd29a4c9967123dbc29f85656c27f91cbbf86",
   "manifest_contract": {
-    "api_version": "ii42_model_v1",
-    "model_id": "ii42_p2_p22_nfcorpus_v2_smoke",
+    "api_version": "evoke_model_v1",
+    "model_id": "evoke_p2_p22_nfcorpus_v2_smoke",
     "runtime": "onnxruntime",
-    "runtime_abi": "ii42_p2_unified_text_atoms_v2",
+    "runtime_abi": "evoke_p2_unified_text_atoms_v2",
     "model_format": "onnx",
     "encoder_type": "granite_sparse_exact_lexical_unified_postings",
     "latent_dims": 79787
@@ -31,7 +31,7 @@
     },
     "p2_contract": {
       "path": "provenance/p2_contract.json",
-      "sha256": "435dc02e56ad72044fda8ac94575eef0a2a09e36d5b326e0dbebdf92f1e6e42c"
+      "sha256": "0f5c88958f8908bd824dcdc220339269cc07d2b565110af4f180c117c0cc2fb8"
     },
     "query_calibration_runtime": {
       "path": "calibration/query_calibration_rms.f32",
@@ -47,11 +47,11 @@
     },
     "scoring_profile": {
       "path": "calibration/scoring_profile.json",
-      "sha256": "d765be8b428f623a772f3a94104c4aa58948a96aac2d60aa8acd3064e5cfbad6"
+      "sha256": "159eb83074b987a55d45bb2b96688e9c28d9deb9f988898db72ba15f5b77eeb9"
     },
     "semantic_runtime": {
       "path": "encoder/semantic_runtime.json",
-      "sha256": "fbb34a7b5d86d283eda50f827f747959d27500a61454e9e56debe35827b2dfec"
+      "sha256": "06ee9eb930df77aa87ffd3565803176d0bca163510e4f4aae10a0c2117dc9a6e"
     },
     "tokenizer": {
       "path": "encoder/tokenizer.json",

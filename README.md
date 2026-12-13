@@ -1,23 +1,23 @@
-# II-42
+# Evoke
 
 **The fastest PostgreSQL BM25 engine, now with Sparse Semantic Retrieval
 (SSR) postings in the same index.**
 
 <img width="1500" height="600" alt="commons-banner-github" src="docs/banner.png" />
 
-II-42 leads the measured PostgreSQL BM25 engines in the project's published,
+Evoke leads the measured PostgreSQL BM25 engines in the project's published,
 like-for-like PostgreSQL 18 BEIR comparison. Its default path is an exact,
 high-throughput, PostgreSQL-native BM25 access method. See the
 [PG18 15 x 5 benchmark](docs/performance/README.md) for the measured engines,
 datasets, query shapes, and reproducibility boundary behind this claim.
 
-On top of that BM25 foundation, II-42 fuses Sparse Semantic Retrieval (SSR)
+On top of that BM25 foundation, Evoke fuses Sparse Semantic Retrieval (SSR)
 postings with lexical evidence inside one page-native PostgreSQL index. For
 AI-era RAG, this provides a more convenient, precise, and integrated retrieval
 solution: exact lexical ranking and semantic recall through one SQL interface,
 one transactional relation, and one maintenance and replication lifecycle.
 
-One `USING ii42` index can run in either of two modes:
+One `USING evoke` index can run in either of two modes:
 
 - **Exact BM25** is the default and the performance foundation. It provides
   corpus-statistics-based lexical ranking without model inference.
@@ -32,9 +32,9 @@ literal API or GUC names.
 
 Both modes use the same index and lifecycle APIs. BM25 keeps its ordinary
 PostgreSQL operator/index-scan surface. RAG and semantic applications use one
-`ii42_query(...)` family: two- and four-argument scalar overloads mark natural
+`evoke_query(...)` family: two- and four-argument scalar overloads mark natural
 ranked SQL, while overloads with an explicit `k` return hit rows. Both modes use
-`ii42_index_status(...)` and the `ii42_index_maintain*` functions. Index removal
+`evoke_index_status(...)` and the `evoke_index_maintain*` functions. Index removal
 follows the ordinary PostgreSQL lifecycle.
 
 ## Product Shape
@@ -43,7 +43,7 @@ follows the ordinary PostgreSQL lifecycle.
 table rows
     |
     v
-CREATE INDEX ... USING ii42
+CREATE INDEX ... USING evoke
     |
     +-- BM25: lexical postings
     |
@@ -54,7 +54,7 @@ CREATE INDEX ... USING ii42
 one relation-owned page-native index
     |
     v
-ii42_query(...): natural SQL or explicit hit rows
+evoke_query(...): natural SQL or explicit hit rows
 ```
 
 The current storage path is page-native v3:
@@ -101,7 +101,7 @@ Project support, contribution, conduct, and security policies are defined in
   folding for raw-text BM25 indexes.
 - Planner-visible natural SQL for semantic ranking, including ordinary
   PostgreSQL predicates and field-aware weights.
-- One explicit `ii42_query(...)` hit API for BM25, semantic, filtered, and
+- One explicit `evoke_query(...)` hit API for BM25, semantic, filtered, and
   field-aware retrieval.
 - Transactional `INSERT`, `UPDATE`, and `DELETE` with MVCC-correct reads.
 - WAL durability, restart/crash recovery, `VACUUM`, `REINDEX`, and physical
@@ -110,7 +110,7 @@ Project support, contribution, conduct, and security policies are defined in
   run document inference.
 - Shared-runtime model execution; application backends do not own model
   sessions or index-sized semantic state.
-- Public multi-index fusion and II-42/vector hybrid composition above the
+- Public multi-index fusion and Evoke/vector hybrid composition above the
   single-index product path.
 
 ## Semantic Retrieval Model
@@ -128,10 +128,10 @@ encoding. Its lexical vocabulary and calibration are frozen from NFCorpus, so
 deployments may override it with their own qualified checkout. The Beta 1
 model report separates this current package contract from the frozen
 P2.1 BEIR15/MTEB10 single-index evidence and documents the known limitations:
-[English](docs/technical-report-ii42-model.md) and
-[Traditional Chinese](docs/technical-report-ii42-model-zh.md).
+[English](docs/technical-report-evoke-model.md) and
+[Traditional Chinese](docs/technical-report-evoke-model-zh.md).
 
-The frozen [II-42 Model (Beta 1)](https://huggingface.co/Intelligent-Internet/II-42-Model-Beta-1)
+The frozen [Evoke Model (Beta 1)](https://huggingface.co/Intelligent-Internet/Evoke-Model-Beta-1)
 is publicly available on Hugging Face, including the ONNX artifacts, model
 card, license, and checksum-locked build archive. Model weights are not stored
 in this Git repository. Follow the
@@ -143,7 +143,7 @@ is required.
 
 ### Release package
 
-Download the [v0.2.5 Beta release](https://github.com/Intelligent-Internet/II-42/releases/tag/v0.2.5).
+Download the [v0.2.6 Beta release](https://github.com/Intelligent-Internet/Evoke/releases/tag/v0.2.6).
 Linux x86-64 ZIPs are available for PostgreSQL 17 and 18, each with a SHA-256
 checksum file. They include ONNX Runtime 1.29.0 and the frozen default model;
 no separate model checkout is needed to install a release package.
@@ -153,53 +153,56 @@ PostgreSQL major, and dependency ABI. Verify the checksum and compare
 `BUILD-INFO.txt` with the target `pg_config` directories before copying files.
 For a fresh installation, copy the package before starting PostgreSQL. When
 replacing an installation loaded through `shared_preload_libraries`, first
-quiesce II-42 maintenance and stop PostgreSQL; never overwrite `ii42` or its
+quiesce Evoke maintenance and stop PostgreSQL; never overwrite `evoke` or its
 bundled ONNX Runtime beneath a running postmaster. Follow the complete
 [deployment boundary](docs/upgrading.md#deployment-boundary), including the
 required restart and installed-package validation.
 
 ```bash
-shasum -a 256 -c ii42-*.zip.sha256
-unzip ii42-*.zip
-sudo rsync -a ii42-*/ /
+shasum -a 256 -c evoke-*.zip.sha256
+unzip evoke-*.zip
+sudo rsync -a evoke-*/ /
 ```
 
 On Linux, use `sha256sum -c`. Then create the extension in each database that
-will own II-42 indexes:
+will own Evoke indexes:
 
 ```sql
-CREATE EXTENSION ii42;
+CREATE EXTENSION evoke;
 ```
 
 This ordinary installation is sufficient. A separate extension schema is
 optional and is mainly useful for custom schema placement or a side-by-side
-[`psql_bm25s` migration](docs/upgrading.md). II-42 is intentionally not
+[`psql_bm25s` migration](docs/upgrading.md). Evoke is intentionally not
 relocatable after creation.
+
+Existing published `0.2.5` installations can [upgrade to `0.2.6` without
+rebuilding indexes](docs/upgrading.md#upgrade-025-to-026).
 
 ### Docker
 
-The public PostgreSQL 18 image includes II-42, ONNX Runtime 1.29.0, and the
+The public PostgreSQL 18 image includes Evoke, ONNX Runtime 1.29.0, and the
 frozen default model. No registry login or separate model download is required.
 The published platform is `linux/amd64`; other architectures need emulation
 or a source build. Pin the versioned tag for reproducible deployment;
-`ghcr.io/intelligent-internet/ii-42:pg18` and
-`ghcr.io/intelligent-internet/ii-42:latest` are moving aliases for the same
+`ghcr.io/intelligent-internet/evoke:pg18` and
+`ghcr.io/intelligent-internet/evoke:latest` are moving aliases for the same
 published PostgreSQL 18 image. GitHub Latest points to this release as well;
 the Beta 1 designation describes its product maturity, not a separate GitHub
 pre-release channel.
 
 ```bash
-docker pull ghcr.io/intelligent-internet/ii-42:pg18-v0.2.5
+docker pull ghcr.io/intelligent-internet/evoke:pg18-v0.2.6
 
 read -r -s -p 'PostgreSQL password: ' POSTGRES_PASSWORD
 printf '\n'
 export POSTGRES_PASSWORD
 docker run -d \
-    --name ii42-pg18 \
+    --name evoke-pg18 \
     -e POSTGRES_PASSWORD \
     -p 127.0.0.1:5432:5432 \
-    -v ii42-pg18-data:/var/lib/postgresql \
-    ghcr.io/intelligent-internet/ii-42:pg18-v0.2.5
+    -v evoke-pg18-data:/var/lib/postgresql \
+    ghcr.io/intelligent-internet/evoke:pg18-v0.2.6
 unset POSTGRES_PASSWORD
 ```
 
@@ -211,13 +214,13 @@ offline loading with `docker load`.
 
 To build the image from source instead, first
 [download the default model](docs/examples/semantic-model-checkout.md#download-the-default-model)
-to `.artifacts/ii42-milestone-model`, or pass `--model-checkout` with a validated
+to `.artifacts/evoke-milestone-model`, or pass `--model-checkout` with a validated
 checkout path:
 
 ```bash
 scripts/build_release_docker_image.sh \
-    --version 0.2.5 \
-    --image-tag ii42:local-pg18
+    --version 0.2.6 \
+    --image-tag evoke:local-pg18
 ```
 
 ### Source build
@@ -230,7 +233,7 @@ make PG_CONFIG=/path/to/pg_config installcheck
 
 Source builds require ONNX Runtime by default so a query-serving installation
 cannot silently omit semantic inference. A lexical-only diagnostic build must opt
-out explicitly with `II42_ENABLE_ONNXRUNTIME=0`; do not install that build on a
+out explicitly with `EVOKE_ENABLE_ONNXRUNTIME=0`; do not install that build on a
 PostgreSQL server that serves `sae = true` indexes. See
 [Contributing](CONTRIBUTING.md) for build and validation details.
 Source installs do not download a model implicitly; install a checkout at the
@@ -244,7 +247,7 @@ For single-column, multicolumn, field-aware, and semantic variants in one
 beginner flow, see [Getting Started](docs/getting-started.md).
 
 ```sql
-CREATE EXTENSION IF NOT EXISTS ii42;
+CREATE EXTENSION IF NOT EXISTS evoke;
 
 CREATE TABLE docs (
     id bigint PRIMARY KEY,
@@ -258,10 +261,10 @@ INSERT INTO docs (id, title, body) VALUES
     (3, 'Orange', 'orange citrus fruit'),
     (4, 'Cat guide', 'small cat animal care');
 
-CREATE INDEX docs_body_idx ON docs USING ii42 (body);
+CREATE INDEX docs_body_idx ON docs USING evoke (body);
 
 SELECT d.id, d.title, hit.score
-FROM ii42_query(
+FROM evoke_query(
     'docs_body_idx'::regclass,
     'apple fruit',
     10
@@ -278,20 +281,20 @@ Release packages include the locked milestone checkout. Configure the shared
 runtime before starting PostgreSQL:
 
 ```conf
-shared_preload_libraries = 'ii42'
-ii42.shared_runtime_size = '64MB'
+shared_preload_libraries = 'evoke'
+evoke.shared_runtime_size = '64MB'
 ```
 
 Restart PostgreSQL, then create the index:
 
 ```sql
 CREATE INDEX docs_semantic_idx
-ON docs USING ii42 (body)
+ON docs USING evoke (body)
 WITH (sae = true);
 
 SELECT d.id,
        d.title,
-       ii42_query(
+       evoke_query(
            'docs_semantic_idx'::regclass,
            'database search architecture'
        ) AS score
@@ -305,7 +308,7 @@ semantic-pending document version without running model inference. Shared
 workers later add semantic atoms in bounded batches. Both states are read by
 the same page-native scorer.
 
-See the [II42 quickstart](docs/examples/semantic-index-quickstart.md),
+See the [SSR quickstart](docs/examples/semantic-index-quickstart.md),
 [index parameters](docs/index-parameters.md), and
 [operations guide](docs/examples/semantic-index-operations.md) for advanced
 runtime, model, field, filter, preload, and lifecycle configuration.
@@ -314,22 +317,22 @@ runtime, model, field, filter, preload, and lifecycle configuration.
 
 | Task | API |
 | --- | --- |
-| Create | `CREATE INDEX ... USING ii42` |
-| Natural semantic search | `ORDER BY ii42_query(index, query, ...) DESC LIMIT k` |
-| Explicit hit search | `ii42_query(index, query, k, ...)` |
-| Options | `ii42_index_options(index)` |
-| Status | `ii42_index_status(index)` |
-| Details | `ii42_index_details(index)` |
-| Maintain | `ii42_index_maintain(index)` |
-| Maintain if not busy | `ii42_index_try_maintain(index)` |
-| Maintain due indexes | `ii42_index_maintain_due(max_indexes)` |
-| Compose II-42 indexes | `ii42_fusion_query(...)` |
-| Compose II-42 and vector candidates | `ii42_hybrid_fuse_candidates(...)` |
+| Create | `CREATE INDEX ... USING evoke` |
+| Natural semantic search | `ORDER BY evoke_query(index, query, ...) DESC LIMIT k` |
+| Explicit hit search | `evoke_query(index, query, k, ...)` |
+| Options | `evoke_index_options(index)` |
+| Status | `evoke_index_status(index)` |
+| Details | `evoke_index_details(index)` |
+| Maintain | `evoke_index_maintain(index)` |
+| Maintain if not busy | `evoke_index_try_maintain(index)` |
+| Maintain due indexes | `evoke_index_maintain_due(max_indexes)` |
+| Compose Evoke indexes | `evoke_fusion_query(...)` |
+| Compose Evoke and vector candidates | `evoke_hybrid_fuse_candidates(...)` |
 
 Exact-BM25 rowset and token-level diagnostic helpers remain extension-owner
 surfaces. Runtime inspection and control have separate privileges described in
 the [API reference](docs/api-reference.md#privilege-summary).
-Prefer ordinary SQL plus `ii42_query(...)`
+Prefer ordinary SQL plus `evoke_query(...)`
 for one semantic index when its supported query shape applies. Fusion and
 hybrid APIs compose independently retrieved sources without changing any
 source index.
@@ -351,8 +354,8 @@ and mutation stream; it does not build a side index.
 Use:
 
 ```sql
-SELECT ii42_index_status('docs_body_idx'::regclass);
-SELECT ii42_index_maintain('docs_body_idx'::regclass);
+SELECT evoke_index_status('docs_body_idx'::regclass);
+SELECT evoke_index_maintain('docs_body_idx'::regclass);
 DROP INDEX docs_body_idx;
 ```
 
@@ -366,7 +369,7 @@ DROP INDEX docs_body_idx;
   unsupported, or insufficient scope probes fall back to complete-subset
   scoring. Newly matching post-baseline rows may wait for background
   convergence under the approximate semantic contract.
-- `ii42_query(...)` supports structured
+- `evoke_query(...)` supports structured
   `eq`/`in`/`overlap`/`ilike`/`ilike_any`/`range` predicates for explicit
   subset top-k. Fully scope-backed requests use the same compatible published
   baseline and current-row recheck as planner-native search; they may omit
@@ -383,8 +386,8 @@ DROP INDEX docs_body_idx;
 
 - [Getting started](docs/getting-started.md)
 - [Documentation map](docs/README.md)
-- [System technical report](docs/technical-report-ii42-system.md)
-  ([繁體中文](docs/technical-report-ii42-system-zh.md))
+- [System technical report](docs/technical-report-evoke-system.md)
+  ([繁體中文](docs/technical-report-evoke-system-zh.md))
 - [Architecture](docs/architecture-and-design.md)
 - [Convergent segmented index](docs/convergent-segmented-index.md)
 - [API reference](docs/api-reference.md)
@@ -405,5 +408,5 @@ and current data, not a documentation-only refresh.
 
 ## License
 
-II-42 is licensed under the [Apache License 2.0](LICENSE). Release packages
+Evoke is licensed under the [Apache License 2.0](LICENSE). Release packages
 also include required third-party notices under `LICENSES/`.

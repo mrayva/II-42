@@ -31,9 +31,9 @@ def test_promotion_rejects_incomplete_or_invalid_release_assets() -> None:
     predicate = match.group(1)
     tag = 'v0.2.5'
     archives = [
-        f'ii42-{tag}-linux-x86_64-pg17.zip',
-        f'ii42-{tag}-linux-x86_64-pg18.zip',
-        f'ii42-{tag}-docker-pg18-linux-x86_64.tar.gz',
+        f'evoke-{tag}-linux-x86_64-pg17.zip',
+        f'evoke-{tag}-linux-x86_64-pg18.zip',
+        f'evoke-{tag}-docker-pg18-linux-x86_64.tar.gz',
     ]
     release = {
         'draft': False,
@@ -91,7 +91,7 @@ def test_public_promotion_only_moves_aliases_after_identity_checks() -> None:
     assert 'test "${digest}" = "${EXPECTED_DIGEST}"' in workflow
     assert 'org.opencontainers.image.revision' in workflow
     assert 'org.opencontainers.image.source' in workflow
-    assert 'io.ii42.git-tree-state' in workflow
+    assert 'io.evoke.git-tree-state' in workflow
     assert '--prefer-index=false' in workflow
     assert 'for tag in "pg18-${TAG_NAME}" pg18 latest;' in workflow
     assert '--prerelease=false --latest' in workflow
@@ -103,4 +103,3 @@ def test_public_promotion_only_moves_aliases_after_identity_checks() -> None:
     for forbidden in ('docker build ', 'gh release upload', 'git push',
                       'build_release_zip.sh', 'build_release_docker_image.sh'):
         assert forbidden not in workflow
-

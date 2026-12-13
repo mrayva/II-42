@@ -71,11 +71,11 @@ def main() -> int:
     )
     if (
         manifest.get('schema_version') != 1
-        or manifest.get('api_version') != 'ii42_model_v1'
-        or manifest.get('runtime_abi') != 'ii42_p2_unified_text_atoms_v2'
+        or manifest.get('api_version') != 'evoke_model_v1'
+        or manifest.get('runtime_abi') != 'evoke_p2_unified_text_atoms_v2'
     ):
         raise ValueError(
-            '--model-path must use the current II-42 model contract'
+            '--model-path must use the current Evoke model contract'
         )
     rows = read_rows(args.expected_jsonl)
     atom_mismatches: list[dict[str, Any]] = []
@@ -93,7 +93,7 @@ def main() -> int:
         for row in rows:
             started = time.perf_counter()
             payload = conn.execute(
-                'SELECT ii42_runtime_service_query_atoms(%s, %s)',
+                'SELECT evoke_runtime_service_query_atoms(%s, %s)',
                 (str(args.model_path), row['text']),
             ).fetchone()[0]
             wall_latencies.append((time.perf_counter() - started) * 1000.0)

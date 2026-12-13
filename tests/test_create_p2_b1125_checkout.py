@@ -43,7 +43,7 @@ def test_create_p2_b1125_checkout_artifacts(tmp_path: Path) -> None:
             '--semantic-dims',
             '4',
             '--model-id',
-            'ii42_p2_test',
+            'evoke_p2_test',
         ],
         check=True,
     )
@@ -56,7 +56,7 @@ def test_create_p2_b1125_checkout_artifacts(tmp_path: Path) -> None:
     atom_space = read_json(output / 'sae/atom_space.json')
     contract = read_json(output / 'provenance/p2_contract.json')
 
-    assert manifest['model_id'] == 'ii42_p2_test'
+    assert manifest['model_id'] == 'evoke_p2_test'
     assert manifest['latent_dims'] == 7
     assert manifest['runtime'] == 'offline_precomputed_atoms'
     assert 'runtime_parameters' not in manifest
@@ -78,12 +78,22 @@ def test_create_p2_b1125_checkout_artifacts(tmp_path: Path) -> None:
     assert scoring['query_compiler']['semantic_encoder']['pooling'] == (
         'relu_log1p_masked_max'
     )
+    assert scoring['query_compiler']['lexical_encoder']['tokenizer'] == (
+        'evoke_plain_query_v1'
+    )
 
     assert atom_space['lexical']['start'] == 0
     assert atom_space['lexical']['end_exclusive'] == 3
     assert atom_space['semantic']['start'] == 3
     assert atom_space['semantic']['end_exclusive'] == 7
     assert contract['query_stats']['rows'] == 1
+    assert contract['query_atoms']['path'] == (
+        'frozen-provenance/smoke/query_atoms.jsonl'
+    )
+    assert contract['query_atoms']['source_kind'] == (
+        'frozen_query_atom_audit_fixture'
+    )
+    assert str(tmp_path) not in contract['query_atoms']['path']
     assert contract['route'] == 'M1934-b1.125-rms_m4'
     assert contract['m1914_transform']['selected_branch'] == 'global_power'
 
@@ -106,7 +116,7 @@ def test_create_p2_b1125_native_runtime_checkout(tmp_path: Path) -> None:
     )
     (runtime / 'semantic_query_compiler.onnx').write_bytes(b'onnx-fixture')
     (runtime / 'semantic_runtime.json').write_text(json.dumps({
-        'abi': 'ii42_p2_semantic_onnx_v2',
+        'abi': 'evoke_p2_semantic_onnx_v2',
     }) + '\n')
     for name in (
         'merges.txt',
@@ -117,7 +127,7 @@ def test_create_p2_b1125_native_runtime_checkout(tmp_path: Path) -> None:
         (runtime / name).write_text('{}\n')
     calibration.write_bytes(struct.pack(
         '<8sIIQ6f',
-        b'II42P2R1',
+        b'EVOKP2R1',
         1,
         6,
         2,
@@ -148,17 +158,17 @@ def test_create_p2_b1125_native_runtime_checkout(tmp_path: Path) -> None:
             '--semantic-dims',
             '4',
             '--model-id',
-            'ii42_p2_native_test',
+            'evoke_p2_native_test',
         ],
         check=True,
     )
 
     manifest = read_json(output / 'manifest.json')
     assert manifest['schema_version'] == 1
-    assert manifest['api_version'] == 'ii42_model_v1'
+    assert manifest['api_version'] == 'evoke_model_v1'
     assert manifest['model_format'] == 'onnx'
     assert manifest['runtime'] == 'onnxruntime'
-    assert manifest['runtime_abi'] == 'ii42_p2_unified_text_atoms_v2'
+    assert manifest['runtime_abi'] == 'evoke_p2_unified_text_atoms_v2'
     assert 'runtime_parameters' not in manifest
     assert manifest['runtime_io'] == {
         'attention_mask': 'attention_mask',
@@ -196,6 +206,10 @@ def test_create_p2_b1125_native_runtime_checkout(tmp_path: Path) -> None:
         'method': 'column_rms_over_all_documents',
         'runtime_artifact': 'calibration/query_calibration_rms.f32',
     }
+    contract = read_json(output / 'provenance/p2_contract.json')
+    assert contract['query_calibration_runtime']['path'] == (
+        'calibration/query_calibration_rms.f32'
+    )
 
 
 def test_create_p2_b1125_runtime_requires_calibration(tmp_path: Path) -> None:
@@ -219,7 +233,7 @@ def test_create_p2_b1125_runtime_requires_calibration(tmp_path: Path) -> None:
         'tokenizer_config.json',
         'vocab.json',
     ):
-        payload = {'abi': 'ii42_p2_semantic_onnx_v2'} if (
+        payload = {'abi': 'evoke_p2_semantic_onnx_v2'} if (
             name == 'semantic_runtime.json'
         ) else {}
         (runtime / name).write_text(json.dumps(payload) + '\n')
